@@ -10,7 +10,7 @@
 
 <h2><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screen-dark.png"><img src="docs/screen.png" width="305" alt="앱을 열면 총액부터 보여요. 종류를 고르고 금액과 내용만 적으면 끝이에요."></picture></h2>
 
-<p><a href="https://seungbeenyoo.github.io/Expense-tracker/"><img src="docs/mobile.webp" width="100%" alt="휴대폰 앱 화면 세 장. 맨 위에 지금까지 창업자금 개인사용비용 총액이 있고, 아래에서 종류, 날짜, 금액, 내용을 입력합니다"></a></p>
+<p><a href="https://seungbeenyoo.github.io/Expense-tracker/"><img src="docs/mobile.webp" width="100%" alt="휴대폰 앱 화면 세 장. 맨 위에 지금까지 창업자금 개인사용비용 총액이 있고, 아래에서 종류, 날짜, 금액, 내용을 입력하며, 맨 아래에 달별 내역이 나옵니다"></a></p>
 
 <h2><picture><source media="(prefers-color-scheme: dark)" srcset="docs/flow-dark.png"><img src="docs/flow.png" width="272" alt="이렇게 기록해요. 저장한 내용은 내 Google 시트에 쌓여요."></picture></h2>
 

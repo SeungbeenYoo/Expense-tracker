@@ -67,7 +67,21 @@
   #settingsForm .f { margin-bottom: 14px; }
   .note { margin: 0 0 16px; font-size: 15px; }
 
-  @media (max-width: 480px) { .total { padding: 20px 22px; border-radius: 32px; } .total img { width: 76px; } .card { padding: 20px 18px; border-radius: 32px; } .cats { gap: 6px; } summary { padding: 18px 22px; } #settingsForm { padding: 0 20px 22px; } }
+  /* 내역 */
+  .log { padding: 24px 28px; border-radius: 32px; background: linear-gradient(160deg, #fff, #f5f9ff); box-shadow: 0 20px 50px #0a3da024, inset 0 0 0 1px #fff; }
+  .log h2 { font-size: 24px; }
+  .log h3 { display: flex; justify-content: space-between; gap: 12px; margin: 20px 0 4px; font-size: 15px; font-weight: 650; color: var(--mut); }
+  .log ul { margin: 0; padding: 0; list-style: none; }
+  .log li { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 11px 0; }
+  .log li + li { border-top: 1px solid #e3ecf8; }
+  .log li img { width: 44px; height: 44px; padding: 4px; border-radius: 14px; background: #e8f1fd; }
+  .log li b { display: block; font-weight: 650; line-height: 1.35; }
+  .log li small { font-size: 14px; color: var(--mut); }
+  .log li strong { font-weight: 750; letter-spacing: -.03em; white-space: nowrap; }
+  #logNote { margin-top: 10px; color: var(--mut); font-size: 16px; }
+  #logMore { width: 100%; min-height: 48px; margin-top: 12px; border: 0; border-radius: 24px; background: #e8f1fd; font-weight: 650; }
+
+  @media (max-width: 480px) { .log { padding: 20px 18px; } .total { padding: 20px 22px; border-radius: 32px; } .total img { width: 76px; } .card { padding: 20px 18px; border-radius: 32px; } .cats { gap: 6px; } summary { padding: 18px 22px; } #settingsForm { padding: 0 20px 22px; } }
   @media (max-width: 480px) { .in { padding: 0 12px; font-size: 16px; } }
   @media (max-width: 370px) { .total img { display: none; } .card { padding: 18px 14px; } .row { gap: 8px; } .in { padding: 0 8px; font-size: 15px; letter-spacing: -.04em; } .sum { padding: 16px; } .cats label { font-size: 14px; } }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
@@ -117,6 +131,13 @@
       <p class="say" id="settingsMessage" role="status"></p>
     </form>
   </details>
+
+  <section class="log">
+    <h2>내역</h2>
+    <p id="logNote"></p>
+    <div id="log"></div>
+    <button id="logMore" type="button" hidden>더 보기</button>
+  </section>
 </main>
 <script>
 const $ = id => document.getElementById(id);
@@ -145,15 +166,47 @@ function showTotal(d) {
   $('total').classList.toggle('long', d.total >= 1e7);
   $('totalNote').textContent = `${d.count.toLocaleString('ko-KR')}번 썼어요`;
 }
+// 내역: 최근 날짜부터 달별로 묶어 보여 줍니다
+const ICON = { 밥: 'bowl', 커피: 'cup', 술자리: 'beer', 간식: 'donut', 기타: 'bag' };
+let items = [], shown = 20;
+const el = (tag, text) => { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; return n; };
+function showLog(list) {
+  if (!Array.isArray(list)) { items = []; $('log').replaceChildren(); $('logMore').hidden = true; $('logNote').textContent = '내역을 보려면 Code.gs를 새 버전으로 배포해 주세요'; return; }
+  items = list;
+  $('logNote').textContent = items.length ? '' : '아직 기록이 없어요. 첫 기록을 저장해 보세요';
+  drawLog();
+}
+function drawLog() {
+  const box = $('log'); let month = '', ul;
+  box.replaceChildren();
+  for (const it of items.slice(0, shown)) {
+    const m = it.date.slice(0, 7);
+    if (m !== month) {
+      month = m;
+      const h = el('h3'), sum = items.filter(x => x.date.startsWith(m)).reduce((a, x) => a + x.amount, 0);
+      h.append(el('span', `${m.slice(0, 4)}년 ${Number(m.slice(5))}월`), el('span', won(sum)));
+      box.append(h, ul = el('ul'));
+    }
+    const li = el('li'), img = el('img'), mid = el('div'), [y, mo, d] = it.date.split('-').map(Number);
+    img.src = `img/${ICON[it.category] || 'bag'}.webp`; img.alt = '';
+    const day = new Date(y, mo - 1, d).toLocaleDateString('ko-KR', { weekday: 'short' });
+    mid.append(el('b', it.memo), el('small', `${mo}월 ${d}일 (${day}) · ${it.category}`));
+    li.append(img, mid, el('strong', won(it.amount)));
+    ul.append(li);
+  }
+  $('logMore').hidden = items.length <= shown;
+}
+$('logMore').onclick = () => { shown += 20; drawLog(); };
+
 async function loadTotal() {
   const url = localStorage.getItem('expense_url');
-  if (!url) { $('totalNote').textContent = '연결 설정을 하면 총액이 보여요'; return; }
+  if (!url) { $('totalNote').textContent = '연결 설정을 하면 총액이 보여요'; $('logNote').textContent = '연결 설정을 하면 내역이 보여요'; return; }
   $('totalNote').textContent = '불러오는 중…';
   try {
     // password 대신 key로 보내야 예전 Code.gs가 이 요청을 기록으로 저장하지 않습니다.
     const res = await fetch(url, { method: 'POST', body: JSON.stringify({ action: 'total', key: localStorage.getItem('expense_password') }) });
     const data = await res.json();
-    if (data.ok && Number.isFinite(data.total)) showTotal(data);
+    if (data.ok && Number.isFinite(data.total)) { showTotal(data); showLog(data.items); }
     else $('totalNote').textContent = '총액을 못 불러왔어요. 비밀번호와 Code.gs 새 버전 배포를 확인해 주세요';
   } catch {
     $('totalNote').textContent = '총액을 못 불러왔어요. 인터넷과 연결 설정을 확인해 주세요';
@@ -198,7 +251,7 @@ $('form').onsubmit = async e => {
     const data = await res.json();
     if (!data.ok) { say(data.error, true); return; }
     say(`저장했어요. ${data.month} 창업자금 개인사용비용: ${won(data.monthTotal)}`);
-    if (Number.isFinite(data.total)) showTotal(data); else loadTotal();
+    if (Number.isFinite(data.total)) { showTotal(data); showLog(data.items); } else loadTotal();
     $('memo').value = $('amount').value = '';
     preview();
   } catch {
