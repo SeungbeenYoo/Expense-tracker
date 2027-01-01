@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>밥값 기록</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 16px; background: #f4f5f2; color: #1f2a24; font-family: system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  main { max-width: 420px; margin: auto; }
+  h1 { font-size: 24px; margin: 0 0 20px; }
+  label { display: block; margin-bottom: 14px; font-size: 14px; font-weight: 600; }
+  input, select, button { width: 100%; min-height: 48px; margin-top: 6px; padding: 10px 12px; font: inherit; font-size: 16px; border: 1px solid #b9c2bb; border-radius: 8px; background: #fff; color: inherit; }
+  button { background: #1f6b46; border-color: #1f6b46; color: #fff; font-weight: 700; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: wait; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  #preview, #message { min-height: 24px; margin: 8px 0; line-height: 1.5; }
+  #message.error { color: #a12b1f; }
+  details { margin-top: 28px; padding-top: 16px; border-top: 1px solid #cfd6d0; }
+  summary { cursor: pointer; margin-bottom: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>밥값 기록</h1>
+  <form id="form">
+    <div class="row">
+      <label>날짜<input type="date" id="date" required></label>
+      <label>종류
+        <select id="category"><option>밥</option><option>커피</option><option>술자리</option><option>간식</option><option>기타</option></select>
+      </label>
+    </div>
+    <label>내용<input id="memo" maxlength="100" placeholder="예: 팀원들 고기" required></label>
+    <div class="row">
+      <label>금액(원)<input type="number" id="amount" min="1" step="1" inputmode="numeric" required></label>
+      <label>인원(나 포함)<input type="number" id="people" min="1" step="1" value="2" inputmode="numeric" required></label>
+    </div>
+    <p id="preview"></p>
+    <button id="save">저장</button>
+    <p id="message" role="status"></p>
+  </form>
+
+  <details id="settings">
+    <summary>연결 설정 (처음 한 번)</summary>
+    <form id="settingsForm">
+      <label>웹 앱 URL<input type="url" id="url" placeholder="https://script.google.com/macros/s/.../exec" required></label>
+      <label>비밀번호<input type="password" id="password" autocomplete="off" required></label>
+      <button>이 기기에 설정 저장</button>
+    </form>
+  </details>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const won = n => Math.round(n).toLocaleString('ko-KR') + '원';
+const now = new Date();
+$('date').value = new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+
+// 주소와 비밀번호는 GitHub가 아니라 이 브라우저에만 저장됩니다.
+$('url').value = localStorage.getItem('expense_url') || '';
+$('password').value = localStorage.getItem('expense_password') || '';
+$('settings').open = !$('url').value;
+
+function say(text, error = false) {
+  $('message').textContent = text;
+  $('message').className = error ? 'error' : '';
+}
+function preview() {
+  const a = Number($('amount').value), p = Number($('people').value);
+  $('preview').textContent = a > 0 && p > 0 ? `남에게 쓴 돈: ${won(a * (p - 1) / p)}` : '';
+}
+$('amount').oninput = $('people').oninput = preview;
+
+$('settingsForm').onsubmit = e => {
+  e.preventDefault();
+  const url = $('url').value.trim();
+  if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)) {
+    say('웹 앱 URL은 https://script.google.com 으로 시작하고 /exec 로 끝나야 해요.', true);
+    return;
+  }
+  localStorage.setItem('expense_url', url);
+  localStorage.setItem('expense_password', $('password').value);
+  $('settings').open = false;
+  say('설정을 저장했어요.');
+};
+
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  const url = localStorage.getItem('expense_url');
+  if (!url) { $('settings').open = true; say('먼저 아래 연결 설정을 해주세요.', true); return; }
+  $('save').disabled = true;
+  say('저장 중…');
+  try {
+    // Content-Type을 지정하지 않아야 Apps Script에서 CORS 오류가 나지 않습니다.
+    const res = await fetch(url, { method: 'POST', body: JSON.stringify({
+      password: localStorage.getItem('expense_password'),
+      date: $('date').value, category: $('category').value, memo: $('memo').value.trim(),
+      amount: Number($('amount').value), people: Number($('people').value)
+    }) });
+    const data = await res.json();
+    if (!data.ok) { say(data.error, true); return; }
+    say(`저장했어요. ${data.month} 남에게 쓴 돈: ${won(data.monthTotal)}`);
+    $('memo').value = $('amount').value = '';
+    preview();
+  } catch {
+    say('저장됐는지 확인하지 못했어요. 시트를 먼저 확인한 뒤, 없으면 배포 설정과 URL을 확인해 주세요.', true);
+  } finally {
+    $('save').disabled = false;
+  }
+};
+</script>
+</body>
+</html>
